@@ -4,7 +4,11 @@ mod runtime;
 
 use clap::Parser;
 use config::{AirPlayModeConfig, Ap1CodecConfig, Ap1EncryptionConfig, AppConfig, Cli};
-use shairplay::{AirPlayMode, Ap1Codec, Ap1Encryption, BindConfig, RaopServer, RaopServerBuilder};
+use shairplay::{
+    AirPlayMode, Ap1Codec, Ap1Encryption, BindConfig, HeaderDiagnostics, RaopServer,
+    RaopServerBuilder,
+};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::sync::Arc;
 use tracing::{error, info};
 use tracing_subscriber::{EnvFilter, layer::SubscriberExt, util::SubscriberInitExt};
@@ -29,11 +33,20 @@ async fn run() -> Result<(), String> {
     let _instance_lock = InstanceLock::acquire(&cfg.name, cfg.port)?;
 
     let handler = audio::make_handler(&cfg);
-    let bind = BindConfig::new().port(cfg.port).exact_port();
+    // Prefer IPv6 first. On many Linux kernels this yields a dual-stack listener,
+    // preventing macOS from selecting an advertised IPv6 path with no matching socket.
+    let bind = BindConfig::new()
+        .addrs([
+            IpAddr::V6(Ipv6Addr::UNSPECIFIED),
+            IpAddr::V4(Ipv4Addr::UNSPECIFIED),
+        ])
+        .port(cfg.port)
+        .exact_port();
 
     let mut builder = RaopServer::builder()
         .name(cfg.name.clone())
         .bind(bind)
+        .header_diagnostics(HeaderDiagnostics::Redacted)
         .max_clients(cfg.max_clients);
 
     builder = apply_raop_protocol_config(builder, &cfg)?;
@@ -74,7 +87,9 @@ fn apply_raop_protocol_config(
     cfg: &AppConfig,
 ) -> Result<RaopServerBuilder, String> {
     builder = match cfg.airplay_mode {
-        AirPlayModeConfig::Ap1 => builder.mode(AirPlayMode::AirPlay1),
+        AirPlayModeConfig::Ap1 => builder
+            .mode(AirPlayMode::AirPlay1)
+            .pipewire_auth_setup_compat(true),
         AirPlayModeConfig::Ap2 => builder.mode(AirPlayMode::AirPlay2),
     };
 

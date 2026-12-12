@@ -49,6 +49,16 @@ Acceptance:
 - Stable long-play sessions on AP1.
 - Gapless transition and reconnect behavior validated for common sender actions.
 
+Status: IN PROGRESS
+
+Checklist:
+- [x] Audio backend abstraction is implemented.
+- [x] ALSA + Pipe + Stdout backend implementations are present.
+- [x] Output format conversion is implemented for app-managed backends.
+- [ ] Latency and buffer controls are exposed in app config/CLI.
+- [ ] AP1 stable long-play acceptance is validated and documented.
+- [ ] Gapless transition and reconnect acceptance is validated and documented.
+
 ### M1.1 - PipeWire Pipeline and Backend Behavior Compliance
 Deliverables:
 - Native PipeWire audio backend with a production-ready playback pipeline (stream creation, format setup, buffering, start/stop, recovery).

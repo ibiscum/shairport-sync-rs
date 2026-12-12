@@ -14,8 +14,8 @@ tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "tim
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
 fs2 = "0.4"
-# shairplay = { path = "/opt/data/shairplay-rust", features = ["ap2"] }
-shairplay = { git = "https://github.com/ibiscum/shairplay-rust.git", branch = "main", features = ["ap2"] }
+# shairplay = { path = "/opt/data/shairplay-rust", features = ["ap2", "pipewire-auth-setup-compat", "diagnostic-headers"] }
+shairplay = { git = "https://github.com/ibiscum/shairplay-rust.git", branch = "develop", features = ["ap2", "pipewire-auth-setup-compat", "diagnostic-headers"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 alsa = "0.12"
