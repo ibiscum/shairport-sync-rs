@@ -1,6 +1,6 @@
-# shairport-sync-rs
+# Shairport-Sync-Rs
 
-shairport-sync-rs is a Rust-native porting project for shairport-sync.
+Shairport-Sync-Rs is a Rust-native porting project for shairport-sync.
 
 Its purpose is to provide a production-grade AirPlay audio receiver application in Rust, while reusing the protocol and stream business logic from shairplay-rust.
 
@@ -26,9 +26,11 @@ Build and run the initial M0 slice:
 cargo run -- --name "Shairport Sync RS" --port 5000 --backend null
 ```
 
-Optional config-file startup:
+Copy the [example configuration](shairport-sync-rs.toml.example), adjust its
+settings, and start with:
 
 ```bash
+cp shairport-sync-rs.toml.example shairport-sync-rs.toml
 cargo run -- --config ./shairport-sync-rs.toml
 ```
 
@@ -133,6 +135,8 @@ max_clients = 10
 Manual run (no installation):
 
 ```bash
+RUST_LOG=debug ./target/debug/shairport-sync-rs --config ./shairport-sync-rs.toml
+
 cargo run -- --backend null --name "SSR Debian Smoke" --port 5000
 ```
 

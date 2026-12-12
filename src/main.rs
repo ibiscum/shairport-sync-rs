@@ -8,7 +8,6 @@ use shairplay::{
     AirPlayMode, Ap1Codec, Ap1Encryption, BindConfig, HeaderDiagnostics, RaopServer,
     RaopServerBuilder,
 };
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::sync::Arc;
 use tracing::{error, info};
 use tracing_subscriber::{EnvFilter, layer::SubscriberExt, util::SubscriberInitExt};
@@ -33,15 +32,9 @@ async fn run() -> Result<(), String> {
     let _instance_lock = InstanceLock::acquire(&cfg.name, cfg.port)?;
 
     let handler = audio::make_handler(&cfg);
-    // Prefer IPv6 first. On many Linux kernels this yields a dual-stack listener,
-    // preventing macOS from selecting an advertised IPv6 path with no matching socket.
-    let bind = BindConfig::new()
-        .addrs([
-            IpAddr::V6(Ipv6Addr::UNSPECIFIED),
-            IpAddr::V4(Ipv4Addr::UNSPECIFIED),
-        ])
-        .port(cfg.port)
-        .exact_port();
+    // Let shairplay pick default bind addresses. Passing wildcard addresses via
+    // addrs(...) also scopes mDNS and can fail validation.
+    let bind = BindConfig::new().port(cfg.port).exact_port();
 
     let mut builder = RaopServer::builder()
         .name(cfg.name.clone())
