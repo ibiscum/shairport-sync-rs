@@ -29,7 +29,8 @@ async fn run() -> Result<(), String> {
     let cli = Cli::parse();
     let cfg = AppConfig::load(&cli)?;
 
-    let _instance_lock = InstanceLock::acquire(&cfg.name, cfg.port)?;
+    let instance_lock = InstanceLock::acquire(&cfg.name, cfg.port)?;
+    info!(lock_file = %instance_lock.path().display(), "instance lock acquired");
 
     let handler = audio::make_handler(&cfg);
     // Let shairplay pick default bind addresses. Passing wildcard addresses via

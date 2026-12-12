@@ -135,10 +135,13 @@ max_clients = 10
 Manual run (no installation):
 
 ```bash
-RUST_LOG=debug ./target/debug/shairport-sync-rs --config ./shairport-sync-rs.toml
+sudo env RUST_LOG=shairplay::raop::handlers_ap2=trace,shairplay::raop::connection=debug,shairplay::raop::event_channel=trace,shairplay::net::server=debug ./target/debug/shairport-sync-rs --config ./shairport-sync-rs.toml
 
 cargo run -- --backend null --name "SSR Debian Smoke" --port 5000
 ```
+
+Instance lock files are created under `$XDG_RUNTIME_DIR` when it is set to an
+existing absolute directory; otherwise they fall back to `/tmp`.
 
 Smoke test scripts (run from repository root):
 
