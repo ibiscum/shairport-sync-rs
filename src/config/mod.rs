@@ -1299,7 +1299,8 @@ mod tests {
         let file_cfg: FileConfig = toml::from_str(include_str!("../../shairport-sync-rs.toml.example"))
             .expect("example configuration should parse");
         let mut cfg = AppConfig::default();
-        cfg.apply_file(file_cfg);
+        cfg.apply_file(file_cfg)
+            .expect("example configuration should apply");
         cfg.validate().expect("example configuration should be valid");
     }
 

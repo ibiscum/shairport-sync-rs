@@ -45,7 +45,7 @@ pub fn make_handler_with_monitor(
 }
 
 #[cfg(test)]
-fn make_handler(cfg: &AppConfig) -> Arc<dyn AudioHandler> {
+pub fn make_handler(cfg: &AppConfig) -> Arc<dyn AudioHandler> {
     make_handler_with_monitor(cfg, Arc::new(ActivityMonitor::new(30, None)))
 }
 
