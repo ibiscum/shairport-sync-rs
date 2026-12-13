@@ -82,6 +82,13 @@ Acceptance:
 - AP2 playback (stereo + multichannel downmix paths) validated on iOS/macOS versions in support matrix.
 - Session handoff and reconnect behavior consistent with user expectations.
 
+Status: IN PROGRESS
+
+Checkpoint update:
+- AP2 control-session interoperability progressed from pre-stream disconnect to successful stream setup/RECORD on real sender runs.
+- Implemented compatibility shaping for initial AP2 setup payloads (`timingPeerInfo`/`timingPeerList`) and event-channel `updateInfo`.
+- Remaining work is broader sender-matrix qualification and long-run behavior validation.
+
 ### M3 - Metadata and IPC Parity
 Deliverables:
 - Metadata fan-out: pipe and multicast outputs.

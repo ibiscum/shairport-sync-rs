@@ -34,8 +34,8 @@ Milestone status note:
 | Discovery (mDNS/Bonjour) | mdns.c + mdns_*.c | Built-in discovery in net/mdns.rs | Basic discovery works via backend crate; runtime interface/identity diagnostics still need parity options | IN PROGRESS |
 | RTSP/RAOP protocol handling | rtsp.c, rtp.c, ap2_* modules | Implemented in raop/* and proto/* | Protocol-related builder mapping now includes output sample-rate/channels, AP1 advertisement controls, AP mode/AP2 PIN wiring, and AP2 pairing persistence path wiring; callback/integration parity sweep remains | IN PROGRESS |
 | AP1 audio path | rtp.c + decoders | AP1 supported (ALAC/L16, optional encryption modes) | AP1 mode/config wiring is implemented (mode selection + AP1 advertisement controls) and smoke/CI asserts `cn`/`et`; sender interoperability matrix remains | IN PROGRESS |
-| AP2 audio path | ap2_buffered_audio_processor.c + related | AP2 supported with pairing, encrypted transport, buffered/realtime audio | AP2 mode defaults, PIN support, and file-backed pairing persistence are wired; smoke/CI now assert `_airplay._tcp` features/flags for AP2 mode; broader AP2 interop validation remains | IN PROGRESS |
-| Timing and sync | classic NTP + NQPTP external model | AP1 NTP in crate; AP2 has PTP sink and partial unwired scheduling | Define target parity: acceptable initial sync behavior vs full clock-sync parity milestone | TODO |
+| AP2 audio path | ap2_buffered_audio_processor.c + related | AP2 supported with pairing, encrypted transport, buffered/realtime audio | AP2 mode defaults, PIN support, and file-backed pairing persistence are wired; control-session compatibility fixes (timingPeerInfo/timingPeerList/updateInfo shaping) now allow sessions to progress into stream setup and RECORD on real senders; broader sender-matrix validation remains | IN PROGRESS |
+| Timing and sync | classic NTP + NQPTP external model | AP1 NTP in crate; AP2 has PTP sink and partial unwired scheduling | Initial AP2 PTP control-path compatibility is improved (timing peer identity/shape alignment); define and validate full clock-sync parity target for long-run/multi-room behavior | IN PROGRESS |
 | Audio decode/transcode/mixdown | ffmpeg/libsoxr pipeline | AAC/ALAC decode, f32 output, optional resample/mixdown in crate | Output format conversion exists for pipe/stdout paths; broader device negotiation parity remains | IN PROGRESS |
 | Audio backend abstraction | audio.c + audio_alsa.c/audio_pw.c/... | Not provided by backend crate (app responsibility) | Rust backend abstraction implemented with null/stdout/pipe and Linux ALSA; more backends pending | IN PROGRESS |
 | Metadata extraction and dispatch | metadata/* + metadata options | Metadata forwarding hooks are available | Implement metadata fan-out: pipe, multicast, D-Bus, MPRIS, MQTT payload model | TODO |
@@ -63,7 +63,7 @@ Milestone status note:
 - Full flag-for-flag compile-time duplication of every historical autotools toggle in milestone 1.
 
 ## Risk Register
-- AP2 timing parity risk: backend currently documents partial PTP wiring; multi-room sync behavior must be qualified early.
+- AP2 timing parity risk: control-path timing interoperability is now working, but full PTP clock-sync parity (especially multi-room and long-run behavior) still needs qualification.
 - Audio backend complexity risk: ALSA/PipeWire/Pulse behavior and latency tuning are usually the largest integration effort.
 - Compatibility risk: users rely on existing config names/semantics; parser and defaults must be migration-safe.
 - IPC scope risk: D-Bus/MPRIS/MQTT behavior differences can break automations even when audio works.
