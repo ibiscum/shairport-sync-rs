@@ -34,6 +34,13 @@ Acceptance:
 - AP1-ready playback path to a dummy or stdout backend is validated by automated checks:
   AP1 mode startup/shutdown integration plus backend PCM write-path unit tests.
 
+Status: FULFILLED
+
+Evidence:
+- Runtime startup/shutdown and Ctrl+C flow are implemented (`src/main.rs`, `src/runtime/mod.rs`).
+- Discovery is covered by Debian smoke tests and CI mDNS assertions (`scripts/debian-smoke-test*.sh`, `.github/workflows/debian-smoke.yml`).
+- Basic AP1 path to dummy/stdout backends is covered by app-level tests (`src/audio/mod.rs`) and AP1 advertisement/protocol checks in smoke/CI.
+
 ### M1 - Audio Core Parity
 Deliverables:
 - Audio backend abstraction and at least ALSA + Pipe/Stdout implementations.
@@ -44,6 +51,29 @@ Acceptance:
 - Stable long-play sessions on AP1.
 - Gapless transition and reconnect behavior validated for common sender actions.
 
+Status: IN PROGRESS
+
+Checklist:
+- [x] Audio backend abstraction is implemented.
+- [x] ALSA + Pipe + Stdout backend implementations are present.
+- [x] Output format conversion is implemented for app-managed backends.
+- [ ] Latency and buffer controls are exposed in app config/CLI.
+- [ ] AP1 stable long-play acceptance is validated and documented.
+- [ ] Gapless transition and reconnect acceptance is validated and documented.
+
+### M1.1 - PipeWire Pipeline and Backend Behavior Compliance
+Deliverables:
+- Native PipeWire audio backend with a production-ready playback pipeline (stream creation, format setup, buffering, start/stop, recovery).
+- Backend capability mapping layer so backend-specific constraints are translated into effective runtime behavior consistent with upstream shairport-sync.
+- Conformance test suite for all implemented backends (ALSA, PipeWire, Pipe, Stdout, Null) covering lifecycle, underrun/recovery, reconnect, and shutdown semantics.
+- Operator-facing compatibility notes that document any unavoidable differences from upstream behavior.
+
+Acceptance:
+- PipeWire backend passes long-play and reconnect smoke/regression scenarios equivalent to ALSA validation depth.
+- Every implemented backend satisfies the same backend conformance contract and matches upstream shairport-sync behavior for start, write, pause/resume (where supported), stop, and error handling.
+- Port/listener release and service advertisement teardown behavior remain deterministic during shutdown across backend switches.
+- Any remaining backend-specific deltas vs upstream are explicitly documented and justified.
+
 ### M2 - AP2 Operational Parity
 Deliverables:
 - AP2 mode controls (pairing store, PIN, mode selection).
@@ -53,6 +83,13 @@ Deliverables:
 Acceptance:
 - AP2 playback (stereo + multichannel downmix paths) validated on iOS/macOS versions in support matrix.
 - Session handoff and reconnect behavior consistent with user expectations.
+
+Status: IN PROGRESS
+
+Checkpoint update:
+- AP2 control-session interoperability progressed from pre-stream disconnect to successful stream setup/RECORD on real sender runs.
+- Implemented compatibility shaping for initial AP2 setup payloads (`timingPeerInfo`/`timingPeerList`) and event-channel `updateInfo`.
+- Remaining work is broader sender-matrix qualification and long-run behavior validation.
 
 ### M3 - Metadata and IPC Parity
 Deliverables:

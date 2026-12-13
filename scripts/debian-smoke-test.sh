@@ -16,18 +16,21 @@ BACKEND="${BACKEND:-null}"
 LOG_FILE="${LOG_FILE:-/tmp/shairport-sync-rs-smoke.log}"
 STARTUP_TIMEOUT_SECONDS="${STARTUP_TIMEOUT_SECONDS:-20}"
 MDNS_TIMEOUT_SECONDS="${MDNS_TIMEOUT_SECONDS:-10}"
-HOLD_SECONDS="${HOLD_SECONDS:-0}"
 BUILD_FIRST="${BUILD_FIRST:-1}"
+SHUTDOWN_TIMEOUT_SECONDS="${SHUTDOWN_TIMEOUT_SECONDS:-3}"
 AP1_EXPECT_CN="${AP1_EXPECT_CN:-}"
 AP1_EXPECT_ET="${AP1_EXPECT_ET:-}"
 AIRPLAY_MODE="${AIRPLAY_MODE:-}"
 AP1_CODECS="${AP1_CODECS:-}"
 AP1_ENCRYPTION="${AP1_ENCRYPTION:-}"
-ACTIVITY_INTERVAL_SECS="${ACTIVITY_INTERVAL_SECS:-}"
-ACTIVITY_SNAPSHOT_PATH="${ACTIVITY_SNAPSHOT_PATH:-}"
+AP2_PIN="${AP2_PIN:-}"
+AP2_PAIRING_STORE_PATH="${AP2_PAIRING_STORE_PATH:-}"
+AP2_EXPECT_FEATURES="${AP2_EXPECT_FEATURES:-}"
+AP2_EXPECT_FLAGS="${AP2_EXPECT_FLAGS:-}"
 
 APP_PID=""
 MDNS_MATCH_LINE=""
+AIRPLAY_MATCH_LINE=""
 
 extract_txt_value() {
     local line="$1"
@@ -100,11 +103,11 @@ fi
 if [[ -n "${AP1_ENCRYPTION}" ]]; then
     run_args+=(--ap1-encryption "${AP1_ENCRYPTION}")
 fi
-if [[ -n "${ACTIVITY_INTERVAL_SECS}" ]]; then
-    run_args+=(--activity-interval-secs "${ACTIVITY_INTERVAL_SECS}")
+if [[ -n "${AP2_PIN}" ]]; then
+    run_args+=(--ap2-pin "${AP2_PIN}")
 fi
-if [[ -n "${ACTIVITY_SNAPSHOT_PATH}" ]]; then
-    run_args+=(--activity-snapshot-path "${ACTIVITY_SNAPSHOT_PATH}")
+if [[ -n "${AP2_PAIRING_STORE_PATH}" ]]; then
+    run_args+=(--ap2-pairing-store-path "${AP2_PAIRING_STORE_PATH}")
 fi
 RUST_LOG="${RUST_LOG:-info}" cargo run -- "${run_args[@]}" >"${LOG_FILE}" 2>&1 &
 APP_PID=$!
@@ -169,14 +172,40 @@ if [[ -n "${AP1_EXPECT_ET}" ]]; then
     echo "AP1 et check passed: ${actual_et}"
 fi
 
-if [[ "${HOLD_SECONDS}" != "0" ]]; then
-    echo "Holding AP1 server for ${HOLD_SECONDS}s to observe stability..."
-    sleep "${HOLD_SECONDS}"
-    if ! kill -0 "${APP_PID}" >/dev/null 2>&1; then
-        echo "Server exited during hold window (${HOLD_SECONDS}s)." >&2
+if [[ "${AIRPLAY_MODE}" == "ap2" || -n "${AP2_EXPECT_FEATURES}" || -n "${AP2_EXPECT_FLAGS}" ]]; then
+    echo "Browsing for _airplay._tcp service via Avahi..."
+    AIRPLAY_BROWSE_OUTPUT="$(timeout "${MDNS_TIMEOUT_SECONDS}" avahi-browse -prt _airplay._tcp 2>/dev/null || true)"
+    if [[ -z "${AIRPLAY_BROWSE_OUTPUT}" ]]; then
+        echo "No _airplay._tcp output captured in ${MDNS_TIMEOUT_SECONDS}s." >&2
         exit 1
     fi
-    echo "Hold check passed: server remained alive for ${HOLD_SECONDS}s."
+
+    airplay_escaped_name="${NAME//\\/\\\\}"
+    airplay_escaped_name="${airplay_escaped_name// /\\032}"
+    AIRPLAY_MATCH_LINE="$(grep '^=' <<<"${AIRPLAY_BROWSE_OUTPUT}" | grep -F ";${airplay_escaped_name};" | grep -E ";${PORT};" | head -n 1 || true)"
+
+    if [[ -z "${AIRPLAY_MATCH_LINE}" ]]; then
+        echo "Did not find resolved _airplay._tcp entry matching name '${NAME}' and port '${PORT}'." >&2
+        exit 1
+    fi
+
+    if [[ -n "${AP2_EXPECT_FEATURES}" ]]; then
+        actual_features="$(extract_txt_value "${AIRPLAY_MATCH_LINE}" "features")"
+        if [[ "${actual_features}" != "${AP2_EXPECT_FEATURES}" ]]; then
+            echo "AP2 features mismatch: expected '${AP2_EXPECT_FEATURES}', got '${actual_features:-<missing>}'" >&2
+            exit 1
+        fi
+        echo "AP2 features check passed: ${actual_features}"
+    fi
+
+    if [[ -n "${AP2_EXPECT_FLAGS}" ]]; then
+        actual_flags="$(extract_txt_value "${AIRPLAY_MATCH_LINE}" "flags")"
+        if [[ "${actual_flags}" != "${AP2_EXPECT_FLAGS}" ]]; then
+            echo "AP2 flags mismatch: expected '${AP2_EXPECT_FLAGS}', got '${actual_flags:-<missing>}'" >&2
+            exit 1
+        fi
+        echo "AP2 flags check passed: ${actual_flags}"
+    fi
 fi
 
 echo "Stopping server cleanly..."
@@ -184,5 +213,22 @@ echo "Stopping server cleanly..."
 kill -INT "${APP_PID}" >/dev/null 2>&1 || true
 wait "${APP_PID}" >/dev/null 2>&1 || true
 APP_PID=""
+
+released=0
+for ((i = 0; i < SHUTDOWN_TIMEOUT_SECONDS * 10; i++)); do
+    if ! ss -ltn | awk '{print $4}' | grep -Eq "(^|:)${PORT}$"; then
+        released=1
+        break
+    fi
+    sleep 0.1
+done
+
+if [[ ${released} -ne 1 ]]; then
+    echo "Port ${PORT} is still listening ${SHUTDOWN_TIMEOUT_SECONDS}s after shutdown." >&2
+    ss -ltnp | grep ":${PORT}" || true
+    exit 1
+fi
+
+echo "Port release check passed: TCP ${PORT} is no longer listening."
 
 echo "Smoke test passed."

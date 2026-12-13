@@ -1295,6 +1295,15 @@ mod tests {
     }
 
     #[test]
+    fn example_config_is_valid() {
+        let file_cfg: FileConfig = toml::from_str(include_str!("../../shairport-sync-rs.toml.example"))
+            .expect("example configuration should parse");
+        let mut cfg = AppConfig::default();
+        cfg.apply_file(file_cfg);
+        cfg.validate().expect("example configuration should be valid");
+    }
+
+    #[test]
     fn validate_accepts_pipe_with_s24le() {
         let mut cfg = valid_base();
         cfg.backend = AudioBackend::Pipe;

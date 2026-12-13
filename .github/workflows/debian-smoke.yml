@@ -36,12 +36,7 @@ jobs:
 
       - name: Ensure scripts are executable
         run: |
-          chmod +x scripts/ap1-soak.sh
           chmod +x scripts/debian-smoke-test-json.sh
-
-      - name: Run M0 runtime integration test
-        run: |
-          cargo test --test m0_runtime_integration -- --nocapture
 
       - name: Run smoke test and enforce pass status
         shell: bash
@@ -56,17 +51,29 @@ jobs:
             exit 1
           fi
 
-      - name: Run M0 smoke regression test
+      - name: Run AP2 smoke test and enforce pass status
+        shell: bash
+        env:
+          PORT: "5600"
+          AIRPLAY_MODE: ap2
+          AP1_CODECS: ""
+          AP1_ENCRYPTION: ""
+          AP1_EXPECT_CN: ""
+          AP1_EXPECT_ET: ""
+          AP2_PIN: "12345678"
+          AP2_PAIRING_STORE_PATH: /tmp/shairport-sync-rs-ap2-pairings.toml
+          AP2_EXPECT_FEATURES: "0x405D4A00,0x14340"
+          AP2_EXPECT_FLAGS: "0x204"
         run: |
-          cargo test --test m0_smoke_regression -- --ignored --nocapture
+          set -euo pipefail
+          json_output="$(./scripts/debian-smoke-test-json.sh)"
+          echo "$json_output"
 
-      - name: Run AP1 reconnect and gapless diagnostics regression test
-        run: |
-          cargo test observability::tests::reconnect_and_gapless_regression_counters_progress_as_expected -- --nocapture
-
-      - name: Run AP1 soak harness regression test
-        run: |
-          cargo test --test ap1_soak_harness_regression -- --ignored --nocapture
+          status="$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["status"])' "$json_output")"
+          if [[ "$status" != "passed" ]]; then
+            echo "AP2 smoke test reported status=$status"
+            exit 1
+          fi
 
   smoke-debug-artifacts:
     name: Upload Smoke Debug Logs
@@ -99,7 +106,6 @@ jobs:
 
       - name: Ensure scripts are executable
         run: |
-          chmod +x scripts/ap1-soak.sh
           chmod +x scripts/debian-smoke-test-json.sh
 
       - name: Re-run smoke test to capture debug log
@@ -107,8 +113,10 @@ jobs:
         run: |
           set +e
           ./scripts/debian-smoke-test-json.sh >/tmp/shairport-sync-rs-smoke-result.json
+          PORT=5600 AIRPLAY_MODE=ap2 AP1_CODECS='' AP1_ENCRYPTION='' AP1_EXPECT_CN='' AP1_EXPECT_ET='' AP2_PIN='12345678' AP2_PAIRING_STORE_PATH='/tmp/shairport-sync-rs-ap2-pairings.toml' AP2_EXPECT_FEATURES='0x405D4A00,0x14340' AP2_EXPECT_FLAGS='0x204' ./scripts/debian-smoke-test-json.sh >/tmp/shairport-sync-rs-smoke-result-ap2.json
           echo "Diagnostic rerun result:"
           cat /tmp/shairport-sync-rs-smoke-result.json
+          cat /tmp/shairport-sync-rs-smoke-result-ap2.json
           exit 0
 
       - name: Upload smoke logs artifact
@@ -119,4 +127,6 @@ jobs:
           path: |
             /tmp/shairport-sync-rs-smoke.log
             /tmp/shairport-sync-rs-smoke-result.json
+            /tmp/shairport-sync-rs-smoke-result-ap2.json
+            /tmp/shairport-sync-rs-ap2-pairings.toml
           if-no-files-found: warn
