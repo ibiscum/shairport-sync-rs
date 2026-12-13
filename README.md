@@ -26,11 +26,11 @@ Build and run the initial M0 slice:
 cargo run -- --name "Shairport Sync RS" --port 5000 --backend null
 ```
 
-Copy the [example configuration](shairport-sync-rs.toml.example), adjust its
+Copy the [example configuration](scripts/shairport-sync-rs.example.toml), adjust its
 settings, and start with:
 
 ```bash
-cp shairport-sync-rs.toml.example shairport-sync-rs.toml
+cp scripts/shairport-sync-rs.example.toml shairport-sync-rs.toml
 cargo run -- --config ./shairport-sync-rs.toml
 ```
 

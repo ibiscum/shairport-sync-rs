@@ -146,6 +146,9 @@ Current Stream A note:
 - D-Bus/MPRIS API design based on current behavior expectations.
 - MQTT topic and command contract.
 
+Current Stream C note:
+- `dbus` cargo feature now includes generated zbus proxy scaffolding from `src/dbus/*.xml` via `zbus-xmlgen`; implementing the actual service runtime and command/property behavior remains pending.
+
 ### Stream D: QA and Interop
 - Sender coverage matrix: iOS, macOS, HomePod/Apple TV interactions where feasible.
 - AP1/AP2 scenario scripts (connect, seek, pause, route switch, reconnect).

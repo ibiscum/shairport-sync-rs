@@ -6,6 +6,10 @@
 - Wire activity monitoring into runtime startup/shutdown and remove all-features build warnings.
 - Wire configured `rsa_key_path` into RAOP server setup so AP1 startup honors CLI/config RSA keys.
 - Stabilize AP1 runtime integration test startup checks and capture child output on early exit for easier diagnosis.
+- Add `dbus` cargo feature with optional `zbus` dependency and stage generated D-Bus/MPRIS proxy interfaces from XML introspection using `zbus-xmlgen`.
+- Add helper script `scripts/regenerate-dbus-interfaces.sh` to regenerate zbus proxy scaffolding from XML interface files.
+- Add manual-dispatch CI enforcement in Debian smoke workflow to regenerate D-Bus interfaces and fail if generated files are out of date.
+- Make `scripts/shairport-sync-rs.example.toml` the canonical TOML example consumed by config validation tests and README usage instructions.
 
 ## 0.1.1 - 2026-12-13
 

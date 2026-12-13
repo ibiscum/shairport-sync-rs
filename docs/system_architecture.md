@@ -43,6 +43,18 @@ Provided by shairplay-rust backend:
 - src/runtime/mod.rs
   - Ctrl+C signal handling and orderly stop
 
+```mermaid
+flowchart TD
+    A[src/main.rs] --> B[src/config/mod.rs]
+    A --> C[src/audio/mod.rs]
+    A --> D[src/observability/mod.rs]
+    A --> E[src/runtime/mod.rs]
+    A --> F[shairplay-rust]
+    F --> G[RAOP server internals]
+    F --> H[AP1/AP2 protocol handling]
+    F --> I[session callbacks]
+```
+
 ## Runtime Behaviour
 ### Startup
 1. Parse CLI arguments.
@@ -52,6 +64,26 @@ Provided by shairplay-rust backend:
 4. Build ActivityMonitor and optional periodic snapshot task.
 5. Build RAOP server using config mapping.
 6. Start server and enter runtime loop.
+
+```mermaid
+sequenceDiagram
+    participant U as Operator
+    participant M as main.rs
+    participant C as config/mod.rs
+    participant O as observability/mod.rs
+    participant S as shairplay RAOP server
+    participant R as runtime/mod.rs
+    U->>M: Start process
+    M->>C: Parse + merge config
+    C-->>M: Effective config
+    M->>M: Init tracing
+    M->>O: Create ActivityMonitor
+    M->>S: Build + start server
+    M->>R: Enter run loop
+    U->>R: Ctrl+C
+    R->>S: Stop server
+    M->>O: Emit shutdown snapshot
+```
 
 ### Shutdown
 1. On Ctrl+C, stop server.
@@ -71,10 +103,35 @@ Provided by shairplay-rust backend:
 
 This avoids false drops of active_sessions during normal flushes/transitions.
 
+```mermaid
+flowchart TD
+    A[audio_init callback] --> B[Increment started_sessions]
+    B --> C[Create backend session]
+    C --> D[Increment active_sessions]
+    D --> E[audio callbacks]
+    E --> F[Update last callback timestamp]
+    E --> G[Increment audio_callbacks and audio_samples_in]
+    E --> H[Write to backend and update backend counters]
+    D --> I[audio_flush callback]
+    I --> J[Increment audio_flushes]
+    J --> K[Session remains active]
+    D --> L[Session object dropped]
+    L --> M[Decrement active_sessions]
+```
+
 ### Playback signal
 - streaming_now is computed from recent audio callbacks.
 - It is true when at least one callback has been observed within a 5 second window.
 - It is included in activity logs and JSONL snapshots.
+
+```mermaid
+flowchart TD
+    A[Snapshot/log tick] --> B{Any audio callback in last 5s?}
+    B -->|Yes| C[streaming_now = true]
+    B -->|No| D[streaming_now = false]
+    C --> E[Include in logs + JSONL snapshot]
+    D --> E
+```
 
 ## Observability and Snapshot Metrics
 Activity snapshots include, among others:
@@ -145,6 +202,6 @@ If both time_since_startup and time_since_last_message are enabled, delta-style 
 - Prefer explicit log_filter for precise target scoping in long-running sessions.
 
 ## Related Documents
-- docs/PARITY_MATRIX.md
-- docs/PORTING_ROADMAP.md
-- README.md
+- [parity matrix](https://github.com/ibiscum/shairport-sync-rs/blob/main/docs/parity_matrix.md)
+- [porting roadmap](https://github.com/ibiscum/shairport-sync-rs/blob/main/docs/porting_roadmap.md)
+- [README](https://github.com/ibiscum/shairport-sync-rs/blob/main/README.md)

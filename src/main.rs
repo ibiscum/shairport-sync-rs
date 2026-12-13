@@ -1,5 +1,7 @@
 mod audio;
 mod config;
+#[cfg(feature = "dbus")]
+mod dbus;
 mod observability;
 mod runtime;
 
