@@ -38,10 +38,10 @@ Milestone status note:
 | Timing and sync | classic NTP + NQPTP external model | AP1 NTP in crate; AP2 has PTP sink and partial unwired scheduling | Initial AP2 PTP control-path compatibility is improved (timing peer identity/shape alignment); define and validate full clock-sync parity target for long-run/multi-room behavior | IN PROGRESS |
 | Audio decode/transcode/mixdown | ffmpeg/libsoxr pipeline | AAC/ALAC decode, f32 output, optional resample/mixdown in crate | Output format conversion exists for pipe/stdout paths; broader device negotiation parity remains | IN PROGRESS |
 | Audio backend abstraction | audio.c + audio_alsa.c/audio_pw.c/... | Not provided by backend crate (app responsibility) | Rust backend abstraction implemented with null/stdout/pipe and Linux ALSA; more backends pending | IN PROGRESS |
-| Metadata extraction and dispatch | metadata/* + metadata options | Metadata forwarding hooks are available | Implement metadata fan-out: pipe, multicast, D-Bus, MPRIS, MQTT payload model | TODO |
+| Metadata extraction and dispatch | metadata/* + metadata options | Metadata forwarding hooks are available | Native D-Bus metadata worker available behind the `dbus` feature; pipe, multicast, MPRIS and MQTT fan-out remain pending | IN PROGRESS |
 | DACP / remote control (Classic) | dacp.c | dacp module exists in crate | Build app-facing remote control bridge and expose via IPC | TODO |
-| D-Bus interface | dbus-service.c | Not in crate | Rebuild native D-Bus API and settings controls | TODO |
-| MPRIS interface | mpris-service.c | Not in crate | Rebuild MPRIS-like interface and behavior compatibility | TODO |
+| D-Bus interface | dbus-service.c | Not in crate | `dbus` feature provides native metadata and playback-state properties for scrobblers; remaining service and control properties are pending | IN PROGRESS |
+| MPRIS interface | mpris-service.c | Not in crate | `dbus` cargo feature now stages zbus-based proxy scaffolding generated from XML introspection via `zbus-xmlgen`; runtime service implementation and behavior-compat validation still pending | IN PROGRESS |
 | MQTT integration | mqtt.c | Not in crate | Implement MQTT publisher/subscriber and command handling policy | TODO |
 | Config file compatibility | scripts/shairport-sync.conf + parser in C runtime | Builder API options exist but no shairport-sync.conf parser | TOML config + CLI precedence + validation are implemented; legacy shairport-sync.conf compatibility layer still pending | IN PROGRESS |
 | Command-line parity | man page + getopt/popt paths | No dedicated CLI app in backend | Core CLI switches/help/version path implemented; migration aliases/full flag parity still pending | IN PROGRESS |

@@ -1,5 +1,8 @@
 mod audio;
 mod config;
+#[cfg(feature = "dbus")]
+mod dbus;
+mod observability;
 mod runtime;
 
 use clap::Parser;
@@ -12,6 +15,7 @@ use std::sync::Arc;
 use tracing::{error, info};
 use tracing_subscriber::{EnvFilter, layer::SubscriberExt, util::SubscriberInitExt};
 
+use crate::observability::ActivityMonitor;
 use crate::runtime::pairing_store::FilePairingStore;
 use crate::runtime::singleton::InstanceLock;
 
@@ -32,7 +36,19 @@ async fn run() -> Result<(), String> {
     let instance_lock = InstanceLock::acquire(&cfg.name, cfg.port)?;
     info!(lock_file = %instance_lock.path().display(), "instance lock acquired");
 
-    let handler = audio::make_handler(&cfg);
+    let activity_monitor = Arc::new(ActivityMonitor::new(
+        cfg.activity_interval_secs,
+        cfg.activity_snapshot_path.clone(),
+    ));
+    let activity_task = activity_monitor.spawn_periodic_logger();
+    #[cfg(feature = "dbus")]
+    let dbus = dbus::start_from_environment().await?;
+    let handler = audio::make_handler_with_monitor(
+        &cfg,
+        activity_monitor.clone(),
+        #[cfg(feature = "dbus")]
+        dbus.as_ref().map(|worker| worker.sender()),
+    );
     // Let shairplay pick default bind addresses. Passing wildcard addresses via
     // addrs(...) also scopes mDNS and can fail validation.
     let bind = BindConfig::new().port(cfg.port).exact_port();
@@ -65,7 +81,10 @@ async fn run() -> Result<(), String> {
         "shairport-sync-rs started"
     );
 
-    runtime::run_until_shutdown(&mut server).await
+    let result = runtime::run_until_shutdown(&mut server).await;
+    activity_monitor.log_snapshot("shutdown");
+    activity_task.abort();
+    result
 }
 
 fn init_tracing() {
@@ -91,6 +110,10 @@ fn apply_raop_protocol_config(
         let store = FilePairingStore::load_or_create(path)
             .map_err(|e| format!("failed to initialize AP2 pairing store: {e}"))?;
         builder = builder.pairing_store(Arc::new(store));
+    }
+
+    if let Some(path) = cfg.rsa_key_path.as_deref() {
+        builder = builder.rsa_key_path(path);
     }
 
     if let Some(rate) = cfg.raop_output_sample_rate {
