@@ -4,6 +4,8 @@ Shairport-Sync-Rs is a Rust-native porting project for shairport-sync.
 
 Its purpose is to provide a production-grade AirPlay audio receiver application in Rust, while reusing the protocol and stream business logic from shairplay-rust.
 
+The Cargo dependency expects a sibling checkout at `../shairplay-rust`.
+
 ## Purpose
 
 This repository is the application shell around shairplay-rust. It is intended to deliver:
@@ -17,6 +19,28 @@ In short:
 
 - shairplay-rust provides protocol and media core logic.
 - shairport-sync-rs provides the executable, integration surfaces, and operational compatibility.
+
+## Native D-Bus metadata
+
+Build with `--features dbus` and set `SSR_DBUS_BUS=system` (or `session`) to
+enable the metadata worker. It owns `org.gnome.ShairportSync` at
+`/org/gnome/ShairportSync`, providing `PlayerState` and `Metadata` on
+`org.gnome.ShairportSync.RemoteControl`, including property-change signals.
+On the system bus, D-Bus policy must allow the receiver to own that name.
+Starting the worker fails if the bus or name is unavailable.
+
+Configure the audiotools-rs scrobbler with `LASTFM_INPUT_BACKEND=dbus` and
+`SHAIRPORT_DBUS_BUS=system` (or `session` to match the receiver). The receiver
+forwards title, artist, album, duration and track number when the sender supplies
+them; missing fields are omitted. `LASTFM_APPLE_MUSIC_PROFILE_ONLY` must remain
+disabled because shairplay does not currently expose the sender's track ID.
+Source name and user-agent metadata are not available either.
+
+AP2 buffered playback rates report pause and resume; AP1 playback state is
+inferred from audio delivery and flushes. Senders and stream types that do not
+provide metadata or reliable pause events cannot be scrobbled accurately. The
+interface describes one active stream, not independent concurrent clients.
+Set `RUST_LOG=shairport_sync_rs::dbus=debug` to trace dispatched updates.
 
 ## M0 Scaffold Quick Start
 

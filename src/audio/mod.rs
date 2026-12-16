@@ -25,6 +25,7 @@ trait BackendFactory: Send + Sync {
 pub fn make_handler_with_monitor(
     cfg: &AppConfig,
     monitor: Arc<ActivityMonitor>,
+    #[cfg(feature = "dbus")] metadata: Option<crate::dbus::MetadataSender>,
 ) -> Arc<dyn AudioHandler> {
     Arc::new(AppAudioHandler {
         backend: cfg.backend,
@@ -41,12 +42,21 @@ pub fn make_handler_with_monitor(
         first_ap2_stream_logged: AtomicBool::new(false),
         protocol_log_verbosity: cfg.diagnostics.log_verbosity,
         activity_monitor: monitor,
+        #[cfg(feature = "dbus")]
+        metadata,
+        #[cfg(feature = "dbus")]
+        ap1_state: Mutex::new(None),
     })
 }
 
 #[cfg(test)]
 pub fn make_handler(cfg: &AppConfig) -> Arc<dyn AudioHandler> {
-    make_handler_with_monitor(cfg, Arc::new(ActivityMonitor::new(30, None)))
+    make_handler_with_monitor(
+        cfg,
+        Arc::new(ActivityMonitor::new(30, None)),
+        #[cfg(feature = "dbus")]
+        None,
+    )
 }
 
 struct AppAudioHandler {
@@ -61,6 +71,10 @@ struct AppAudioHandler {
     first_ap2_stream_logged: AtomicBool,
     protocol_log_verbosity: u8,
     activity_monitor: Arc<ActivityMonitor>,
+    #[cfg(feature = "dbus")]
+    metadata: Option<crate::dbus::MetadataSender>,
+    #[cfg(feature = "dbus")]
+    ap1_state: Mutex<Option<(u64, Arc<AtomicBool>)>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -82,6 +96,12 @@ struct GainSession {
     activity_monitor: Arc<ActivityMonitor>,
     backend: &'static str,
     scratch: Vec<f32>,
+    #[cfg(feature = "dbus")]
+    metadata: Option<crate::dbus::MetadataSender>,
+    #[cfg(feature = "dbus")]
+    ap1_playing: Option<Arc<AtomicBool>>,
+    #[cfg(feature = "dbus")]
+    metadata_generation: Option<u64>,
 }
 
 impl GainSession {
@@ -90,6 +110,9 @@ impl GainSession {
         gain_state: Arc<Mutex<VolumeState>>,
         activity_monitor: Arc<ActivityMonitor>,
         backend: &'static str,
+        #[cfg(feature = "dbus")] metadata: Option<crate::dbus::MetadataSender>,
+        #[cfg(feature = "dbus")] ap1_playing: Option<Arc<AtomicBool>>,
+        #[cfg(feature = "dbus")] metadata_generation: Option<u64>,
     ) -> Self {
         Self {
             inner,
@@ -97,6 +120,12 @@ impl GainSession {
             activity_monitor,
             backend,
             scratch: Vec::new(),
+            #[cfg(feature = "dbus")]
+            metadata,
+            #[cfg(feature = "dbus")]
+            ap1_playing,
+            #[cfg(feature = "dbus")]
+            metadata_generation,
         }
     }
 }
@@ -104,12 +133,25 @@ impl GainSession {
 impl Drop for GainSession {
     fn drop(&mut self) {
         self.activity_monitor.on_session_ended(self.backend);
+        #[cfg(feature = "dbus")]
+        if let (Some(metadata), Some(generation)) = (&self.metadata, self.metadata_generation) {
+            metadata.session_playback(generation, "Stopped");
+        }
     }
 }
 
 impl AudioSession for GainSession {
     fn audio_process(&mut self, samples: &[f32]) {
         self.activity_monitor.on_audio_callback(samples.len());
+        #[cfg(feature = "dbus")]
+        if !samples.is_empty()
+            && let Some(playing) = &self.ap1_playing
+            && !playing.swap(true, Ordering::AcqRel)
+            && let Some(metadata) = &self.metadata
+            && let Some(generation) = self.metadata_generation
+        {
+            metadata.session_playback(generation, "Playing");
+        }
 
         let gain = match self.gain_state.lock() {
             Ok(v) => v.gain,
@@ -133,6 +175,14 @@ impl AudioSession for GainSession {
 
     fn audio_flush(&mut self) {
         self.activity_monitor.on_audio_flushed();
+        #[cfg(feature = "dbus")]
+        if let Some(playing) = &self.ap1_playing
+            && playing.swap(false, Ordering::AcqRel)
+            && let Some(metadata) = &self.metadata
+            && let Some(generation) = self.metadata_generation
+        {
+            metadata.session_playback(generation, "Paused");
+        }
         self.inner.audio_flush();
     }
 }
@@ -243,6 +293,21 @@ impl AudioHandler for AppAudioHandler {
 
         let backend = backend_label(self.backend);
         self.activity_monitor.on_session_started(format, backend);
+        #[cfg(feature = "dbus")]
+        let (metadata_generation, ap1_playing) = match (&self.metadata, self.airplay_mode) {
+            (Some(metadata), AirPlayModeConfig::Ap1) => {
+                let mut state = self.ap1_state.lock().unwrap_or_else(|error| {
+                    error!("AP1 playback state lock poisoned");
+                    error.into_inner()
+                });
+                let generation = metadata.start_session();
+                let playing = Arc::new(AtomicBool::new(true));
+                *state = Some((generation, Arc::clone(&playing)));
+                (Some(generation), Some(playing))
+            }
+            (Some(metadata), _) => (Some(metadata.start_session()), None),
+            (None, _) => (None, None),
+        };
 
         let factory: Box<dyn BackendFactory> = match self.backend {
             AudioBackend::Null => Box::new(null::NullBackend),
@@ -265,6 +330,12 @@ impl AudioHandler for AppAudioHandler {
                 Arc::clone(&self.gain_state),
                 Arc::clone(&self.activity_monitor),
                 backend,
+                #[cfg(feature = "dbus")]
+                self.metadata.clone(),
+                #[cfg(feature = "dbus")]
+                ap1_playing.clone(),
+                #[cfg(feature = "dbus")]
+                metadata_generation,
             )),
             Err(e) => {
                 error!(error = %e, "failed to initialize audio backend, falling back to null backend");
@@ -277,6 +348,12 @@ impl AudioHandler for AppAudioHandler {
                     Arc::clone(&self.gain_state),
                     Arc::clone(&self.activity_monitor),
                     backend,
+                    #[cfg(feature = "dbus")]
+                    self.metadata.clone(),
+                    #[cfg(feature = "dbus")]
+                    ap1_playing,
+                    #[cfg(feature = "dbus")]
+                    metadata_generation,
                 ))
             }
         }
@@ -314,12 +391,40 @@ impl AudioHandler for AppAudioHandler {
     fn on_metadata(&self, metadata: &TrackMetadata) {
         self.activity_monitor.on_metadata_update();
         debug!(?metadata, "track metadata update");
+        #[cfg(feature = "dbus")]
+        if let Some(sender) = &self.metadata {
+            sender.metadata(metadata.clone());
+        }
         if self.protocol_log_verbosity >= 3 {
             info!(
                 target: "protocol",
                 ?metadata,
                 "AP1/RTSP parameter exchange: metadata update"
             );
+        }
+    }
+
+    #[cfg(feature = "dbus")]
+    fn on_playback_rate(&self, rate: u32) {
+        if let Some(metadata) = &self.metadata {
+            if rate == 0 {
+                metadata.paused();
+            } else {
+                metadata.playing();
+            }
+        }
+    }
+
+    #[cfg(feature = "dbus")]
+    fn on_stream_flush(&self) {
+        let state = self.ap1_state.lock().unwrap_or_else(|error| {
+            error!("AP1 playback state lock poisoned");
+            error.into_inner()
+        });
+        if let (Some(metadata), Some((generation, playing))) = (&self.metadata, state.as_ref())
+            && playing.swap(false, Ordering::AcqRel)
+        {
+            metadata.session_playback(*generation, "Paused");
         }
     }
 
@@ -669,6 +774,12 @@ mod tests {
             gain_state,
             Arc::new(ActivityMonitor::new(30, None)),
             "test",
+            #[cfg(feature = "dbus")]
+            None,
+            #[cfg(feature = "dbus")]
+            None,
+            #[cfg(feature = "dbus")]
+            None,
         );
 
         session.audio_process(&[-1.0, -0.2, 0.2, 1.0]);

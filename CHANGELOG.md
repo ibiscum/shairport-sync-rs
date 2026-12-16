@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+# 0.2.0 - 2026-12-16
+
+- Require RSA crate version 0.10.0 or newer.
+- Add an opt-in native Shairport D-Bus metadata worker for scrobbler clients, including playback-state updates and D-Bus property-change signals.
+- Use the sibling `../shairplay-rust` checkout for the playback-rate callback needed by the D-Bus worker.
 - Fix all-features build after merge by restoring observability wiring in runtime modules and adding missing `serde_json` dependency.
 - Wire activity monitoring into runtime startup/shutdown and remove all-features build warnings.
 - Wire configured `rsa_key_path` into RAOP server setup so AP1 startup honors CLI/config RSA keys.

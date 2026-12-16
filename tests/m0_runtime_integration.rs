@@ -6,16 +6,13 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 fn test_rsa_key_path() -> &'static std::path::Path {
-    use rand::thread_rng;
     use rsa::pkcs1::{EncodeRsaPrivateKey, LineEnding};
-    use rsa::RsaPrivateKey;
+    use rsa::{Generate, PrivateKey};
 
     static TEST_RSA_KEY_PATH: OnceLock<std::path::PathBuf> = OnceLock::new();
     TEST_RSA_KEY_PATH.get_or_init(|| {
         let pem = {
-            let mut rng = thread_rng();
-            RsaPrivateKey::new(&mut rng, 2048)
-                .expect("test RSA key generation")
+            PrivateKey::generate()
                 .to_pkcs1_pem(LineEnding::LF)
                 .expect("encode test RSA key to PKCS#1 PEM")
                 .to_string()

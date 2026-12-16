@@ -41,7 +41,14 @@ async fn run() -> Result<(), String> {
         cfg.activity_snapshot_path.clone(),
     ));
     let activity_task = activity_monitor.spawn_periodic_logger();
-    let handler = audio::make_handler_with_monitor(&cfg, activity_monitor.clone());
+    #[cfg(feature = "dbus")]
+    let dbus = dbus::start_from_environment().await?;
+    let handler = audio::make_handler_with_monitor(
+        &cfg,
+        activity_monitor.clone(),
+        #[cfg(feature = "dbus")]
+        dbus.as_ref().map(|worker| worker.sender()),
+    );
     // Let shairplay pick default bind addresses. Passing wildcard addresses via
     // addrs(...) also scopes mDNS and can fail validation.
     let bind = BindConfig::new().port(cfg.port).exact_port();
